@@ -66,6 +66,9 @@ android {
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
+// 测试会读这个文件；不写明的话，只改文字时测试不会重新运行
+tasks.withType<Test>().configureEach { inputs.file("src/main/assets/duannian.json") }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.core:core-ktx:1.13.1")

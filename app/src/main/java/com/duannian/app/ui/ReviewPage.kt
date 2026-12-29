@@ -89,6 +89,8 @@ internal fun ReviewPage(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        SayingsCard(state, repository, onOpenSayings)
+
         val daily = DuanNianStats.daily30(times, now)
         ReviewCard("近 30 天") {
             if (daily.sum() == 0) {
@@ -155,7 +157,6 @@ internal fun ReviewPage(
         }
 
         RecordsCard(state, repository)
-        SayingsCard(state, repository, onOpenSayings)
     }
 }
 

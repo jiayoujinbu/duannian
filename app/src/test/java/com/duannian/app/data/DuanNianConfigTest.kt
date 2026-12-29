@@ -22,7 +22,9 @@ class DuanNianConfigTest {
         val c = DuanNianConfig.parse(bundled)
         assertEquals("断念", c.buttonText)
         assertEquals(36, c.lines.size)
-        assertEquals(8, c.seals.size)
+        assertEquals("一签有重复的句子", c.seals.distinct(), c.seals)
+        // 「全部口诀」里点星星，存的就是一签里的这一句；写法不一样就会变成两条收藏
+        assertEquals(emptyList<String>(), c.lines.map { (line, desc) -> "$line。$desc" } - c.seals.toSet())
         assertEquals(listOf("一个人", "深夜", "躺床上", "刷手机"), c.scenes.map { it.first })
     }
 
