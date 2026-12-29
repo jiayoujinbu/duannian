@@ -21,7 +21,7 @@ class DuanNianConfigTest {
     fun bundledFileIsValid() {
         val c = DuanNianConfig.parse(bundled)
         assertEquals("断念", c.buttonText)
-        assertEquals(37, c.lines.size)
+        assertEquals(35, c.lines.size)
         assertEquals("一签有重复的句子", c.seals.distinct(), c.seals)
         // 「全部口诀」里点星星，存的就是一签里的这一句；写法不一样就会变成两条收藏
         assertEquals(emptyList<String>(), c.lines.map { (line, desc) -> "$line。$desc" } - c.seals.toSet())
