@@ -11,5 +11,8 @@
 *.keystore
 signing.properties
 
+# 只在自己电脑上用的脚本
+*.local.ps1
+
 *.apk
 *.aab

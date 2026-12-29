@@ -7,6 +7,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -46,8 +47,11 @@ object Updates {
     }
 
     suspend fun check(context: Context, repository: Repository): CheckResult {
+        // 新文字在后台下载，不让查版本等它
+        SaveScope.launch(Dispatchers.IO) {
+            runCatching { get(CONTENT)?.let { DuanNianConfigStore.save(context, it) } }
+        }
         val result = withContext(Dispatchers.IO) {
-            runCatching { DuanNianConfigStore.save(context, get(CONTENT) ?: return@runCatching) }
             try {
                 // 还没有发布过版本时是 null
                 val info = get(RELEASE)?.let { parseRelease(it) }

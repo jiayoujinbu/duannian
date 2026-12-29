@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -149,7 +150,10 @@ private fun HomePages(
             }
             IconButton(onClick = { LockGuard.leaveThen(onOpenSettings) }) {
                 // 有新版本时只在这里点一个小点，不弹窗打断断念
-                BadgedBox(badge = { if (state.update != null) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+                BadgedBox(badge = {
+                    // 往里移一点，免得被圆形按钮的边切掉
+                    if (state.update != null) Badge(Modifier.offset((-5).dp, 5.dp), containerColor = MaterialTheme.colorScheme.primary)
+                }) {
                     Icon(
                         Icons.Outlined.Settings,
                         if (state.update != null) "设置，有新版本" else "设置",

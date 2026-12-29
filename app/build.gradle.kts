@@ -40,6 +40,11 @@ android {
     }
 
     buildTypes {
+        // 「断念测试」：和正式版分开装，记录也分开，用来先在手机上试
+        debug {
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-测试"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
