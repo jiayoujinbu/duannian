@@ -25,6 +25,20 @@
             </intent-filter>
         </activity>
 
+        <!-- 发送备份：只临时给选中的软件看那一个文件 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+        <receiver
+            android:name=".data.BackupSentReceiver"
+            android:exported="false" />
+
         <!-- 桌面小组件 -->
         <receiver
             android:name=".widget.DuanNianWidget"

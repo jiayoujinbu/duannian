@@ -1,5 +1,6 @@
 package com.duannian.app.ui
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,7 +31,8 @@ internal object GuardTimer {
     private var job: Job? = null
 
     /** recordedAt：这次念头已经记过的时间，完成后不重复计数；null = 完成时记一次 */
-    fun start(repository: Repository, recordedAt: Long?) {
+    fun start(context: Context, repository: Repository, recordedAt: Long?) {
+        val app = context.applicationContext
         job?.cancel()
         finished = 0L
         left = SECONDS
@@ -44,6 +46,7 @@ internal object GuardTimer {
             }
             val ts = recordedAt ?: TapClock.next()
             if (recordedAt == null) SaveScope.launch { repository.add(ts) }
+            SaveScope.launch { if (repository.snapshot().guardVibrate) Buzz.light(app) }
             left = 0
             finished = ts
         }

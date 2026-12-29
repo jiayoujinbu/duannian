@@ -32,6 +32,10 @@ data class Records(
 
     fun addThought(thought: Thought): Records = copy(thoughts = thoughts + thought)
 
+    /** 只改文字，写下的时间不变 */
+    fun editThought(id: Long, text: String): Records =
+        copy(thoughts = thoughts.map { if (it.id == id) it.copy(text = text) else it })
+
     fun removeThought(id: Long): Records = copy(thoughts = thoughts.filter { it.id != id })
 
     fun toggleFavorite(text: String): Records =

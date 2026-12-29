@@ -2,18 +2,19 @@ package com.duannian.app.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -72,8 +73,9 @@ fun LockScreen(minutes: Int, onExit: () -> Unit) {
     }
     BackHandler { LockGuard.leaveThen(onExit) }
 
-    val onColor = MaterialTheme.colorScheme.onPrimaryContainer
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer)) {
+    // 底色和整页一样，上面的标签和下面不会断成两块颜色
+    val onColor = MaterialTheme.colorScheme.onBackground
+    Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -96,11 +98,13 @@ fun LockScreen(minutes: Int, onExit: () -> Unit) {
                 Text(
                     "把手机放远一点，去喝口水、走一走。\n可以息屏，时间照样在走。",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onColor.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(24.dp))
-                TextButton(onClick = { LockGuard.leaveThen(onExit) }) { Text("提前结束", color = onColor) }
+                FilledTonalButton(onClick = { LockGuard.leaveThen(onExit) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("提前结束", style = MaterialTheme.typography.bodyLarge)
+                }
             } else {
                 Button(onClick = onExit) { Text("好了") }
                 Spacer(Modifier.height(8.dp))

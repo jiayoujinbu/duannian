@@ -1,15 +1,16 @@
 package com.duannian.app.ui
 
 import android.net.Uri
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -21,25 +22,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,12 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.duannian.app.BuildConfig
 import com.duannian.app.data.AppState
@@ -68,18 +70,15 @@ import com.duannian.app.data.Records
 import com.duannian.app.data.Repository
 import com.duannian.app.data.SaveScope
 import com.duannian.app.ui.theme.Palettes
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(state: AppState, repository: Repository, onBack: () -> Unit, modifier: Modifier = Modifier) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf<ImportStep?>(null) }
 
@@ -101,106 +100,62 @@ fun SettingsScreen(state: AppState, repository: Repository, onBack: () -> Unit, 
             step = try {
                 val records = repository.snapshot().records
                 withContext(Dispatchers.IO) { BackupFile.write(context, uri, records) }
+                repository.setBackedUp()
                 ImportStep.Done("备份保存好了", "一共 ${describe(records)}。文件没有加密，请放在安全的地方。")
             } catch (_: Exception) {
                 ImportStep.Done("没有保存成功", "请换一个位置再试一次。软件里的记录没有改变。")
             }
         }
     }
+    fun send(password: String?) {
+        scope.launch {
+            step = ImportStep.Busy("正在准备备份")
+            step = try {
+                val records = repository.snapshot().records
+                val file = withContext(Dispatchers.IO) { BackupFile.prepareShare(context, records, password) }
+                context.startActivity(BackupFile.shareIntent(context, file))
+                null
+            } catch (_: Exception) {
+                ImportStep.Done("没有准备好", "请再试一次，或者先存到手机。软件里的记录没有改变。")
+            }
+        }
+    }
 
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-            Text("设置", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        }
+        PageHeader("设置", onBack)
         Column(
-            Modifier.weight(1f).fadeTop(scroll).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            Modifier.weight(1f).fadeTop(scroll).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
         ) {
-            Card(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .toggleable(state.vibrate, role = Role.Switch) { SaveScope.launch { repository.setVibrate(it) } }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("点击振动", style = MaterialTheme.typography.titleSmall)
-                        Note("点断念、守念完成时轻轻振动")
-                    }
-                    Switch(checked = state.vibrate, onCheckedChange = null)
+            Group("记录") {
+                LinkRow(Icons.Outlined.Save, "保存备份", daysAgo(state.lastBackup)) {
+                    step = if (state.records.isEmpty) ImportStep.Done("还没有记录", "有了记录以后再来保存。") else ImportStep.Save
                 }
-                HorizontalDivider()
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("颜色", style = MaterialTheme.typography.titleSmall)
-                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Palettes.forEach { (name, palette) ->
-                            val on = name == state.theme
-                            Box(
-                                Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .selectable(on, role = Role.RadioButton) { SaveScope.launch { repository.setTheme(name) } }
-                                    .semantics { contentDescription = palette.label },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    Modifier
-                                        .size(36.dp)
-                                        .then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                                        .padding(4.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.light),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (on) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White)
-                                }
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider()
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("深色", style = MaterialTheme.typography.titleSmall)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(4.dp)
-                            .selectableGroup()
-                    ) {
-                        DarkMode.entries.forEach { mode ->
-                            PageTab(mode.label, mode == state.darkMode, Modifier.weight(1f)) {
-                                SaveScope.launch { repository.setDarkMode(mode) }
-                            }
-                        }
-                    }
-                }
+                Line()
+                LinkRow(Icons.Outlined.FolderOpen, "恢复或带入记录") { open.launch(arrayOf("*/*")) }
             }
-
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("带入旧记录", style = MaterialTheme.typography.titleSmall)
-                    Note("先在「觉察断念」的设置里导出数据，再到这里选那个文件。只读取断念的内容，现有的记录不会少。")
-                    Button(onClick = { open.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text("选择文件")
-                    }
-                }
+            Group("样子") {
+                SettingRow(Icons.Outlined.Palette, "颜色", wideEnd = true) { ColorDots(state.theme) { SaveScope.launch { repository.setTheme(it) } } }
+                Line()
+                SettingRow(Icons.Outlined.DarkMode, "深色", wideEnd = true) { DarkChoice(state.darkMode) { SaveScope.launch { repository.setDarkMode(it) } } }
             }
-
-            Card(Modifier.fillMaxWidth()) {
-                ActionRow("保存一份备份", "现在有 ${describe(state.records)}") {
-                    save.launch("断念备份_" + SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date()) + ".json")
+            Group("其他") {
+                SwitchRow(Icons.Outlined.Vibration, "点击振动", state.vibrate) { on ->
+                    if (on) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    SaveScope.launch { repository.setVibrate(on) }
                 }
-                HorizontalDivider()
-                ActionRow("从备份恢复", "把备份里的记录加进来，不会重复") { open.launch(arrayOf("*/*")) }
+                Line()
+                SwitchRow(Icons.Outlined.Timer, "守完 60 秒振动", state.guardVibrate) { on ->
+                    if (on) Buzz.light(context)
+                    SaveScope.launch { repository.setGuardVibrate(on) }
+                }
+                Line()
+                UpdateRows(state, repository)
             }
-            UpdateCard(state, repository)
-            Note("记录只保存在这台手机里。卸载软件会一起删除，请先保存备份。")
-            Note("断念 ${BuildConfig.VERSION_NAME}")
+            Note(
+                "断念 ${BuildConfig.VERSION_NAME}　记录只保存在这台手机里",
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp)
+            )
         }
     }
 
@@ -208,6 +163,12 @@ fun SettingsScreen(state: AppState, repository: Repository, onBack: () -> Unit, 
         ImportDialog(
             step = now,
             onClose = { step = null },
+            onSaveHere = {
+                step = null
+                save.launch(BackupFile.name())
+            },
+            onChooseSend = { step = ImportStep.Send },
+            onSend = ::send,
             onPassword = { data, password ->
                 scope.launch {
                     step = ImportStep.Busy("正在打开备份")
@@ -225,7 +186,136 @@ fun SettingsScreen(state: AppState, repository: Repository, onBack: () -> Unit, 
     }
 }
 
+@Composable
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Note(title, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp))
+    Card(Modifier.fillMaxWidth(), content = content)
+}
+
+@Composable
+internal fun Line() = HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorDots(theme: String, onPick: (String) -> Unit) {
+    FlowRow(Modifier.selectableGroup()) {
+        Palettes.forEach { (name, palette) ->
+            val on = name == theme
+            Box(
+                Modifier
+                    .size(width = 34.dp, height = 44.dp)
+                    .clip(CircleShape)
+                    .selectable(on, role = Role.RadioButton) { onPick(name) }
+                    .semantics { contentDescription = palette.label },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                        .padding(4.dp)
+                        .clip(CircleShape)
+                        .background(palette.light)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DarkChoice(mode: DarkMode, onPick: (DarkMode) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        Modifier.clip(RoundedCornerShape(11.dp)).background(colors.background).padding(3.dp).selectableGroup()
+    ) {
+        DarkMode.entries.forEach { item ->
+            val on = item == mode
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (on) colors.primary else colors.background)
+                    .selectable(on, role = Role.RadioButton) { onPick(item) }
+                    .heightIn(min = 38.dp)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    item.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) colors.onPrimary else colors.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaveDialog(onSaveHere: () -> Unit, onSend: () -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.noDialogDim(),
+        onDismissRequest = onClose,
+        title = { Text("保存备份") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("卸载软件会一起删除记录。换手机时，可以发给自己，再到新手机上恢复。")
+                Button(onClick = onSend, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("发送") }
+                OutlinedButton(onClick = onSaveHere, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("存到手机") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("取消") } }
+    )
+}
+
+/** 发送前可以加密码，也可以不加 */
+@Composable
+private fun SendDialog(onSend: (String?) -> Unit, onClose: () -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val short = password.length < BackupCrypto.MIN_PASSWORD
+    AlertDialog(
+        modifier = Modifier.noDialogDim(),
+        onDismissRequest = onClose,
+        title = { Text("要加密码吗？") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("加了密码，别人拿到文件也看不懂。密码忘了就再也打不开，请记好。")
+                PasswordField(password, "密码，至少 ${BackupCrypto.MIN_PASSWORD} 位", "") { password = it }
+                PasswordField(again, "再输入一遍", if (again.isNotEmpty() && again != password) "两次不一样" else "") { again = it }
+                Button(
+                    onClick = { onSend(password) },
+                    enabled = !short && again == password,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                ) { Text("加密码发送") }
+                TextButton(onClick = { onSend(null) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("不加，直接发送", textAlign = TextAlign.Center)
+                }
+            }
+        },
+        confirmButton = {}
+    )
+}
+
+@Composable
+private fun PasswordField(value: String, label: String, error: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        isError = error.isNotEmpty(),
+        supportingText = if (error.isEmpty()) null else {
+            { Text(error) }
+        },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
 private sealed interface ImportStep {
+    /** 选存到手机还是发送 */
+    data object Save : ImportStep
+    data object Send : ImportStep
     data class Busy(val text: String) : ImportStep
     class Password(val data: ByteArray, val wrong: Boolean) : ImportStep
     class Confirm(val records: Records, val text: String) : ImportStep
@@ -257,10 +347,15 @@ private fun describe(r: Records) = "断念 ${r.times.size} 次、念头 ${r.thou
 private fun ImportDialog(
     step: ImportStep,
     onClose: () -> Unit,
+    onSaveHere: () -> Unit,
+    onChooseSend: () -> Unit,
+    onSend: (String?) -> Unit,
     onPassword: (ByteArray, String) -> Unit,
     onConfirm: (Records) -> Unit
 ) {
     when (step) {
+        ImportStep.Save -> SaveDialog(onSaveHere, onChooseSend, onClose)
+        ImportStep.Send -> SendDialog(onSend, onClose)
         is ImportStep.Busy -> AlertDialog(
             modifier = Modifier.noDialogDim(),
             onDismissRequest = {},
@@ -278,7 +373,7 @@ private fun ImportDialog(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("在「觉察断念」里设置的密码") },
+                        label = { Text("当时设置的密码") },
                         isError = step.wrong && password.isEmpty(),
                         supportingText = if (step.wrong) {
                             { Text("密码不对，或者文件坏了，请再试一次") }
@@ -311,23 +406,4 @@ private fun ImportDialog(
             confirmButton = { TextButton(onClick = onClose) { Text("好了") } }
         )
     }
-}
-
-@Composable
-internal fun ActionRow(title: String, note: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Note(note)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-internal fun Note(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

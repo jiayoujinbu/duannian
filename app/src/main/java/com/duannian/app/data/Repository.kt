@@ -19,6 +19,12 @@ enum class DarkMode(val label: String) { System("跟随手机"), Light("浅色")
 data class AppState(
     val records: Records = Records(),
     val vibrate: Boolean = false,
+    /** 守完 60 秒轻轻振一次，和「点击振动」分开 */
+    val guardVibrate: Boolean = true,
+    /** 写到一半的念头，还没有保存 */
+    val draft: String = "",
+    /** 上次保存或发出备份的时间，0 = 还没有 */
+    val lastBackup: Long = 0L,
     val theme: String = "orange",
     val darkMode: DarkMode = DarkMode.System,
     /** 每天自动检查一次更新 */
@@ -36,6 +42,9 @@ class Repository(private val context: Context) {
         AppState(
             records = read(p),
             vibrate = p[VIBRATE] ?: false,
+            guardVibrate = p[GUARD_VIBRATE] ?: true,
+            draft = p[DRAFT].orEmpty(),
+            lastBackup = p[LAST_BACKUP] ?: 0L,
             theme = p[THEME] ?: "orange",
             darkMode = DarkMode.entries.firstOrNull { it.name == p[DARK] } ?: DarkMode.System,
             autoUpdate = p[AUTO_UPDATE] ?: true,
@@ -52,11 +61,17 @@ class Repository(private val context: Context) {
     suspend fun remove(ts: Long) = remove(listOf(ts))
     suspend fun remove(times: Collection<Long>) = change { it.remove(times) }
     suspend fun addThought(text: String) = TapClock.next().let { ts -> change { it.addThought(Thought(ts, ts, text)) } }
+    suspend fun editThought(id: Long, text: String) = change { it.editThought(id, text) }
     suspend fun removeThought(id: Long) = change { it.removeThought(id) }
     suspend fun toggleFavorite(text: String) = change { it.toggleFavorite(text) }
     suspend fun merge(other: Records) = change { it.merge(other) }
 
     suspend fun setVibrate(on: Boolean) { context.dataStore.edit { it[VIBRATE] = on } }
+    suspend fun setGuardVibrate(on: Boolean) { context.dataStore.edit { it[GUARD_VIBRATE] = on } }
+    suspend fun setDraft(text: String) {
+        context.dataStore.edit { if (text.isBlank()) it.remove(DRAFT) else it[DRAFT] = text }
+    }
+    suspend fun setBackedUp(time: Long = System.currentTimeMillis()) { context.dataStore.edit { it[LAST_BACKUP] = time } }
     suspend fun setTheme(name: String) { context.dataStore.edit { it[THEME] = name } }
     suspend fun setDarkMode(mode: DarkMode) { context.dataStore.edit { it[DARK] = mode.name } }
 
@@ -84,6 +99,9 @@ class Repository(private val context: Context) {
         val RECORDS = stringPreferencesKey("records")
         val BROKEN = stringPreferencesKey("records_broken")
         val VIBRATE = booleanPreferencesKey("vibrate")
+        val GUARD_VIBRATE = booleanPreferencesKey("guard_vibrate")
+        val DRAFT = stringPreferencesKey("draft")
+        val LAST_BACKUP = longPreferencesKey("last_backup")
         val THEME = stringPreferencesKey("theme")
         val DARK = stringPreferencesKey("dark")
         val AUTO_UPDATE = booleanPreferencesKey("auto_update")

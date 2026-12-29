@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** GitHub 上的一个新版本 */
+/** 网上的一个新版本 */
 data class UpdateInfo(val version: String, val url: String, val notes: String) {
 
     fun toJson(): String = JSONObject().put("version", version).put("url", url).put("notes", notes).toString()
@@ -29,12 +29,27 @@ sealed interface CheckResult {
     data object Failed : CheckResult
 }
 
-/** 检查更新：只从自己的 GitHub 仓库读取，不上传任何内容 */
+/** 检查更新：只从自己的 Gitee 和 GitHub 仓库读取，不上传任何内容 */
 object Updates {
     private const val REPO = "jiayoujinbu/duannian"
-    private const val PAGE = "https://github.com/$REPO/releases/"
-    private const val RELEASE = "https://api.github.com/repos/$REPO/releases/latest"
-    private const val CONTENT = "https://raw.githubusercontent.com/$REPO/main/app/src/main/assets/duannian.json"
+    private const val FILE = "app/src/main/assets/duannian.json"
+
+    /** page：发布页；release：查最新版本；content：最新的文字 */
+    class Source(val page: String, val release: String, val content: String)
+
+    val GITEE = Source(
+        "https://gitee.com/$REPO/releases/",
+        "https://gitee.com/api/v5/repos/$REPO/releases/latest",
+        "https://gitee.com/$REPO/raw/main/$FILE"
+    )
+    val GITHUB = Source(
+        "https://github.com/$REPO/releases/",
+        "https://api.github.com/repos/$REPO/releases/latest",
+        "https://raw.githubusercontent.com/$REPO/main/$FILE"
+    )
+
+    /** 国内先连得上 Gitee；不行再找 GitHub */
+    private val SOURCES = listOf(GITEE, GITHUB)
     private const val DAY = 24 * 60 * 60 * 1000L
     private const val MAX_BYTES = 512 * 1024
 
@@ -49,16 +64,16 @@ object Updates {
     suspend fun check(context: Context, repository: Repository): CheckResult {
         // 新文字在后台下载，不让查版本等它
         SaveScope.launch(Dispatchers.IO) {
-            runCatching { get(CONTENT)?.let { DuanNianConfigStore.save(context, it) } }
+            SOURCES.any { s -> runCatching { DuanNianConfigStore.save(context, get(s.content)!!) }.isSuccess }
         }
         val result = withContext(Dispatchers.IO) {
-            try {
-                // 还没有发布过版本时是 null
-                val info = get(RELEASE)?.let { parseRelease(it) }
-                if (info != null && isNewer(info.version, BuildConfig.VERSION_NAME)) CheckResult.New(info)
-                else CheckResult.Latest
-            } catch (_: Exception) {
-                CheckResult.Failed
+            val info = SOURCES.firstNotNullOfOrNull { s ->
+                runCatching { get(s.release)?.let { parseRelease(it, s) } }.getOrNull()
+            }
+            when {
+                info == null -> CheckResult.Failed
+                isNewer(info.version, BuildConfig.VERSION_NAME) -> CheckResult.New(info)
+                else -> CheckResult.Latest
             }
         }
         if (result != CheckResult.Failed) {
@@ -83,14 +98,15 @@ object Updates {
         version.trim().removePrefix("v").split('.').map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
 
     /** 有安装包就直接给安装包的地址，没有就给发布页；只认自己仓库的地址 */
-    fun parseRelease(text: String): UpdateInfo {
+    fun parseRelease(text: String, source: Source): UpdateInfo {
         val o = JSONObject(text)
         val assets = o.optJSONArray("assets")
         val apk = (0 until (assets?.length() ?: 0))
             .map { assets!!.getJSONObject(it).getString("browser_download_url") }
             .firstOrNull { it.endsWith(".apk") }
-        val url = apk ?: o.getString("html_url")
-        require(url.startsWith(PAGE)) { "不是自己仓库的地址" }
+        // Gitee 不给发布页的地址，自己拼一个
+        val url = apk ?: o.optString("html_url").ifEmpty { source.page + "tag/" + o.getString("tag_name").trim() }
+        require(url.startsWith(source.page)) { "不是自己仓库的地址" }
         return UpdateInfo(
             version = o.getString("tag_name").trim().removePrefix("v"),
             url = url,

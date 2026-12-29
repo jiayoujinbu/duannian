@@ -24,7 +24,8 @@ class UpdatesTest {
         val info = Updates.parseRelease(
             """{"tag_name":"v1.0.5","html_url":"$page/tag/v1.0.5","body":" 改了按钮 ","assets":[
                {"browser_download_url":"$page/download/v1.0.5/说明.txt"},
-               {"browser_download_url":"$page/download/v1.0.5/duannian.apk"}]}"""
+               {"browser_download_url":"$page/download/v1.0.5/duannian.apk"}]}""",
+            Updates.GITHUB
         )
         assertEquals(UpdateInfo("1.0.5", "$page/download/v1.0.5/duannian.apk", "改了按钮"), info)
         assertEquals(info, UpdateInfo.fromJson(info.toJson()))
@@ -32,13 +33,28 @@ class UpdatesTest {
 
     @Test
     fun 没有安装包就给发布页() {
-        val info = Updates.parseRelease("""{"tag_name":"1.0.5","html_url":"$page/tag/1.0.5","body":null,"assets":[]}""")
+        val info = Updates.parseRelease("""{"tag_name":"1.0.5","html_url":"$page/tag/1.0.5","body":null,"assets":[]}""", Updates.GITHUB)
         assertEquals(UpdateInfo("1.0.5", "$page/tag/1.0.5", ""), info)
     }
 
     @Test
     fun 不是自己仓库的地址不要() {
         val bad = """{"tag_name":"9.9","html_url":"https://example.com/a.apk","assets":[]}"""
-        assertTrue(runCatching { Updates.parseRelease(bad) }.isFailure)
+        assertTrue(runCatching { Updates.parseRelease(bad, Updates.GITHUB) }.isFailure)
+        assertTrue(runCatching { Updates.parseRelease(bad, Updates.GITEE) }.isFailure)
+    }
+
+    @Test
+    fun Gitee的发布也能读() {
+        val gitee = "https://gitee.com/jiayoujinbu/duannian"
+        val info = Updates.parseRelease(
+            """{"tag_name":"v1.0.5","body":"改了按钮","assets":[
+               {"browser_download_url":"$gitee/releases/download/v1.0.5/duannian-1.0.5.apk","name":"duannian-1.0.5.apk"},
+               {"browser_download_url":"$gitee/archive/refs/tags/v1.0.5.zip","name":"v1.0.5.zip"}]}""",
+            Updates.GITEE
+        )
+        assertEquals(UpdateInfo("1.0.5", "$gitee/releases/download/v1.0.5/duannian-1.0.5.apk", "改了按钮"), info)
+        val page = Updates.parseRelease("""{"tag_name":"v1.0.5","body":"","assets":[]}""", Updates.GITEE)
+        assertEquals("$gitee/releases/tag/v1.0.5", page.url)
     }
 }

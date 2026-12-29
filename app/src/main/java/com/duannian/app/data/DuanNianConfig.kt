@@ -85,7 +85,7 @@ object DuanNianConfigStore {
 
     /** 打开软件时读一次，用到一半不会突然换字；网上来的文字读不了就用安装包里的 */
     fun init(context: Context) {
-        // 测试版只用电脑上正在改的文字，不会被 GitHub 上的盖住
+        // 测试版只用电脑上正在改的文字，不会被网上的盖住
         val online = file(context).takeUnless { BuildConfig.DEBUG }
         current = runCatching { online?.let { DuanNianConfig.parse(it.readText()) } }.getOrNull()
             ?: DuanNianConfig.parse(bundled(context))

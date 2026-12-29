@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -135,14 +134,7 @@ internal fun SayingsPage(
     BackHandler(onBack = onBack)
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-            Text(
-                if (kind == SayingsKind.FAVORITES) "我的收藏" else "全部口诀",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        PageHeader(if (kind == SayingsKind.FAVORITES) "我的收藏" else "全部口诀", onBack)
         Column(
             Modifier
                 .weight(1f)

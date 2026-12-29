@@ -81,6 +81,15 @@ class RecordsTest {
     }
 
     @Test
+    fun 改念头只改文字() {
+        val r = Records().add(1).addThought(Thought(2, 2, "旧")).addThought(Thought(3, 3, "别的"))
+        val changed = r.editThought(2, "新")
+        assertEquals(listOf(Thought(2, 2, "新"), Thought(3, 3, "别的")), changed.thoughts)
+        assertEquals(r.times, changed.times)
+        assertEquals("改过以后再带入旧备份，不会变回去", changed.thoughts, changed.merge(r).thoughts)
+    }
+
+    @Test
     fun 同一毫秒连点也分得开() {
         val a = TapClock.next(5_000)
         val b = TapClock.next(5_000)

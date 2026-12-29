@@ -3,6 +3,7 @@ package com.duannian.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -39,14 +39,10 @@ import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,13 +53,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,17 +70,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.duannian.app.data.AppState
 import com.duannian.app.data.Days
@@ -96,7 +97,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 主页，按使用时刻分成两页：
- * 「断念」给冲动来的那一刻用，只有一个大按钮和三个帮手；「回顾」平静时看数据。
+ * 「断念」给冲动来的那一刻用，只有一个大按钮和三个帮手；「回顾」平静时看数据，设置也从那里进。
  */
 @Composable
 fun DuanNianScreen(
@@ -105,14 +106,59 @@ fun DuanNianScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var sayings by rememberSaveable { mutableStateOf<SayingsKind?>(null) }
-    // 从口诀页返回时，回顾页还停在原来的位置
+    var page by rememberSaveable { mutableStateOf<SubPage?>(null) }
+    // 打开「换个环境」时刚点过的那次，0 = 没有；选好的场景记到这一次
+    var sceneFor by rememberSaveable { mutableLongStateOf(0L) }
+    val moment = remember { MomentState() }
+    // 从别的页面返回时，回顾页还停在原来的位置
     val keep = rememberSaveableStateHolder()
-    val kind = sayings
-    if (kind != null) SayingsPage(kind, state, repository, onBack = { sayings = null }, modifier)
-    else keep.SaveableStateProvider("home") {
-        HomePages(state, repository, onOpenSettings, onOpenSayings = { sayings = it }, modifier)
+    val back = { page = null }
+    when (page) {
+        null -> keep.SaveableStateProvider("home") {
+            HomePages(
+                state, repository, moment, onOpenSettings,
+                onOpen = { page = it },
+                onOpenScenes = {
+                    sceneFor = it ?: 0L
+                    page = SubPage.SCENES
+                },
+                modifier
+            )
+        }
+        SubPage.FAVORITES -> SayingsPage(SayingsKind.FAVORITES, state, repository, back, modifier)
+        SubPage.LINES -> SayingsPage(SayingsKind.LINES, state, repository, back, modifier)
+        SubPage.RECORDS -> RecordsPage(state, repository, back, modifier)
+        SubPage.THOUGHTS -> ThoughtsPage(state, repository, back, modifier)
+        SubPage.SCENES -> ScenePage(
+            onDone = { name ->
+                val target = sceneFor
+                if (target != 0L) SaveScope.launch { repository.setScene(target, name) }
+                else {
+                    val ts = TapClock.next()
+                    SaveScope.launch { repository.add(ts, name) }
+                    moment.recent = moment.recent + ts
+                    moment.guardWon = false
+                }
+                page = null
+            },
+            onBack = back,
+            modifier
+        )
     }
+}
+
+/** 从主页打开的整页 */
+internal enum class SubPage { FAVORITES, LINES, RECORDS, THOUGHTS, SCENES }
+
+/** 断念页刚才的操作；打开「换个环境」再回来时还在 */
+@Stable
+internal class MomentState {
+    /** 刚记下的几次，可连点，也可逐次撤销；停手一会儿后清空 */
+    var recent by mutableStateOf(emptyList<Long>())
+    var guardWon by mutableStateOf(false)
+
+    /** 正在看四个办法 */
+    var strong by mutableStateOf(false)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -120,8 +166,10 @@ fun DuanNianScreen(
 private fun HomePages(
     state: AppState,
     repository: Repository,
+    moment: MomentState,
     onOpenSettings: () -> Unit,
-    onOpenSayings: (SayingsKind) -> Unit,
+    onOpen: (SubPage) -> Unit,
+    onOpenScenes: (Long?) -> Unit,
     modifier: Modifier
 ) {
     // 左右滑动或点上面的标签都能切换
@@ -135,33 +183,17 @@ private fun HomePages(
     BackHandler(enabled = review) { goTo(0) }
     Column(modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(4.dp)
+                .selectableGroup()
         ) {
-            Row(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(4.dp)
-                    .selectableGroup()
-            ) {
-                PageTab("断念", !review, Modifier.weight(1f)) { goTo(0) }
-                PageTab("回顾", review, Modifier.weight(1f)) { goTo(1) }
-            }
-            IconButton(onClick = { LockGuard.leaveThen(onOpenSettings) }) {
-                // 有新版本时只在这里点一个小点，不弹窗打断断念
-                BadgedBox(badge = {
-                    // 往里移一点，免得被圆形按钮的边切掉
-                    if (state.update != null) Badge(Modifier.offset((-5).dp, 5.dp), containerColor = MaterialTheme.colorScheme.primary)
-                }) {
-                    Icon(
-                        Icons.Outlined.Settings,
-                        if (state.update != null) "设置，有新版本" else "设置",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            PageTab("断念", !review, Modifier.weight(1f)) { goTo(0) }
+            // 有新版本时只在这里点一个小点，不弹窗打断断念
+            PageTab("回顾", review, Modifier.weight(1f), dot = state.update != null && !review) { goTo(1) }
         }
         HorizontalPager(
             state = pager,
@@ -173,14 +205,14 @@ private fun HomePages(
             userScrollEnabled = !LockGuard.active && GuardTimer.left <= 0,
             verticalAlignment = Alignment.Top
         ) { page ->
-            if (page == 1) ReviewPage(state, repository, onOpenSayings, Modifier.fillMaxSize())
-            else MomentPage(state, repository, Modifier.fillMaxSize())
+            if (page == 1) ReviewPage(state, repository, onOpen, onOpenSettings, Modifier.fillMaxSize())
+            else MomentPage(state, repository, moment, onOpenScenes, Modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-internal fun PageTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun PageTab(text: String, selected: Boolean, modifier: Modifier, dot: Boolean = false, onClick: () -> Unit) {
     Box(
         modifier
             .clip(RoundedCornerShape(9.dp))
@@ -195,14 +227,22 @@ internal fun PageTab(text: String, selected: Boolean, modifier: Modifier, onClic
             color = if (selected) MaterialTheme.colorScheme.onPrimary
             else MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (dot) NewDot(Modifier.offset(x = 24.dp, y = (-8).dp))
     }
 }
 
 // ==================== 断念页：冲动来的那一刻 ====================
 
 @Composable
-private fun MomentPage(state: AppState, repository: Repository, modifier: Modifier) {
+private fun MomentPage(
+    state: AppState,
+    repository: Repository,
+    moment: MomentState,
+    onOpenScenes: (Long?) -> Unit,
+    modifier: Modifier
+) {
     val scope = SaveScope
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     // 设置里的「点击振动」开关
     fun buzz() {
@@ -214,50 +254,40 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
     val todayCount = state.records.times.count { Days.index(it) == todayIdx }
     var lineIndex by rememberSaveable { mutableIntStateOf((todayIdx % config.lines.size).toInt()) }
 
-    // 刚记下的几次，可连点，也可逐次撤销；停手一会儿后清空
-    var recent by remember { mutableStateOf(emptyList<Long>()) }
-    val last = recent.lastOrNull()
-    var guardWon by remember { mutableStateOf(false) }
-    var strong by remember { mutableStateOf(false) }
+    val last = moment.recent.lastOrNull()
 
     var breathing by remember { mutableStateOf(false) }
-    var showScenes by remember { mutableStateOf(false) }
-    // 打开「换个环境」时刚点过的那次；窗口里看做法可能超过停留时间，所以打开时就记住
-    var scenesTarget by remember { mutableStateOf<Long?>(null) }
-    // 给哪一次断念补场景；null = 没在选
-    var sceneFor by remember { mutableStateOf<Long?>(null) }
     var writing by remember { mutableStateOf(false) }
     var pickLock by remember { mutableStateOf(false) }
     var lockMinutes by rememberSaveable { mutableIntStateOf(0) }
     val guarding = GuardTimer.left > 0
 
     // 点一次记一次，留在原页面
-    fun record(scene: String? = null) {
+    fun record() {
         val ts = TapClock.next()
         buzz()
-        scope.launch { repository.add(ts, scene) }
-        recent = recent + ts
-        guardWon = false
+        scope.launch { repository.add(ts) }
+        moment.recent = moment.recent + ts
+        moment.guardWon = false
     }
 
     val finished = GuardTimer.finished
     LaunchedEffect(finished) {
         if (finished > 0L) {
-            buzz()
-            recent = (recent - finished) + finished
-            guardWon = true
-            strong = false
+            moment.recent = (moment.recent - finished) + finished
+            moment.guardWon = true
+            moment.strong = false
             GuardTimer.consumeFinished()
         }
     }
-    LaunchedEffect(recent, strong, sceneFor, showScenes) {
-        if (recent.isNotEmpty() && !strong && sceneFor == null && !showScenes) {
+    LaunchedEffect(moment.recent, moment.strong) {
+        if (moment.recent.isNotEmpty() && !moment.strong) {
             delay(config.actionSeconds * 1000L)
-            recent = emptyList()
-            guardWon = false
+            moment.recent = emptyList()
+            moment.guardWon = false
         }
     }
-    BackHandler(enabled = strong && !guarding) { strong = false }
+    BackHandler(enabled = moment.strong && !guarding) { moment.strong = false }
     // 守念时返回等于「提前结束」，回到断念页，不会退出软件
     BackHandler(enabled = guarding) { GuardTimer.stop() }
 
@@ -280,22 +310,26 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
                 guarding -> {
                     Spacer(Modifier.height(1.dp))
                     GuardingContent(GuardTimer.left, config)
-                    OutlinedButton(
-                        onClick = { GuardTimer.stop() },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) { Text("提前结束") }
+                    FilledTonalButton(onClick = { GuardTimer.stop() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("提前结束", style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
-                last != null && strong -> {
+                last != null && moment.strong -> {
                     Spacer(Modifier.height(1.dp))
                     Column(
                         Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(config.strongTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            quoteLines(config.strongTitle),
+                            style = MaterialTheme.typography.titleLarge.copy(lineHeight = 34.sp),
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
                         Spacer(Modifier.height(4.dp))
                         Button(
-                            onClick = { GuardTimer.start(repository, last) },
+                            onClick = { GuardTimer.start(context, repository, last) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         ) { Text("守 60 秒") }
                         OutlinedButton(
@@ -311,7 +345,9 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                         ) { Text("放下手机") }
                     }
-                    TextButton(onClick = { strong = false }) { Text("好多了") }
+                    FilledTonalButton(onClick = { moment.strong = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("好多了", style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
                 else -> {
                     val (line, desc) = config.lines[lineIndex % config.lines.size]
@@ -336,12 +372,12 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         BigButton(config, todayCount, onClick = { record() }, onLongClick = {
                             buzz()
-                            GuardTimer.start(repository, last)
+                            GuardTimer.start(context, repository, last)
                         })
                         Spacer(Modifier.height(12.dp))
                         Text(
                             when {
-                                guardWon -> config.guardDone
+                                moment.guardWon -> config.guardDone
                                 todayCount > 0 -> ""
                                 else -> config.idleHint
                             },
@@ -349,36 +385,24 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
-                        // 高度固定，出现和收起时大按钮不会移位，连点不会点偏
-                        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (last != null) {
-                                val slim = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                TextButton(
-                                    onClick = {
-                                        scope.launch { repository.remove(last) }
-                                        recent = recent.dropLast(1)
-                                        guardWon = false
-                                    },
-                                    contentPadding = slim
-                                ) { Text("撤销", maxLines = 1) }
-                                TextButton(onClick = { sceneFor = last }, contentPadding = slim) {
-                                    Text("补记场景", maxLines = 1)
-                                }
-                                TextButton(onClick = { strong = true }, contentPadding = slim) {
-                                    Text("还是很强烈", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                        AfterTap(
+                            shown = last != null,
+                            onMore = { moment.strong = true },
+                            onUndo = {
+                                if (last != null) scope.launch { repository.remove(last) }
+                                moment.recent = moment.recent.dropLast(1)
+                                moment.guardWon = false
                             }
-                        }
+                        )
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // 刚点过断念（那行小操作还在）就算同一个念头：守念完成、换场景都不再多记一次
                         HelperButton("守 60 秒", Icons.Filled.Timer, Modifier.weight(1f)) {
-                            GuardTimer.start(repository, last)
+                            GuardTimer.start(context, repository, last)
                         }
                         HelperButton("跟着呼吸", Icons.Filled.Air, Modifier.weight(1f)) { breathing = true }
                         HelperButton("换个环境", Icons.AutoMirrored.Filled.DirectionsWalk, Modifier.weight(1f)) {
-                            scenesTarget = last
-                            showScenes = true
+                            onOpenScenes(last)
                         }
                     }
                 }
@@ -393,30 +417,15 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
             lockMinutes = m
         }, onDismiss = { pickLock = false })
     }
-    if (showScenes) {
-        ScenesDialog(
-            onDone = { name ->
-                showScenes = false
-                val ts = scenesTarget
-                if (ts == null) record(name) else scope.launch { repository.setScene(ts, name) }
-            },
-            onDismiss = { showScenes = false }
-        )
-    }
-    sceneFor?.let { ts ->
-        ScenesDialog(
-            confirmText = "记下场景",
-            onDone = { name ->
-                scope.launch { repository.setScene(ts, name) }
-                sceneFor = null
-            },
-            onDismiss = { sceneFor = null }
-        )
-    }
     if (writing) {
         ThoughtDialog(
+            draft = state.draft,
+            onDraft = { text -> scope.launch { repository.setDraft(text) } },
             onSave = { text ->
-                scope.launch { repository.addThought(text) }
+                scope.launch {
+                    repository.addThought(text)
+                    repository.setDraft("")
+                }
                 writing = false
             },
             onDismiss = { writing = false }
@@ -424,6 +433,19 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
     }
 }
 
+/** 点过断念才出现的两行。没点时也占着位置，大按钮不会移动，连点不会点偏 */
+@Composable
+private fun AfterTap(shown: Boolean, onMore: () -> Unit, onUndo: () -> Unit) {
+    Column(
+        if (shown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        FilledTonalButton(onClick = onMore, enabled = shown, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("念从空来，还归于空", style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        }
+        TextButton(onClick = onUndo, enabled = shown, modifier = Modifier.heightIn(min = 48.dp)) { Text("撤销") }
+    }
+}
 /** 渐变实心大按钮，圆里写今天的次数 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -514,104 +536,60 @@ private fun KeepScreenOn() {
     }
 }
 
+/** 和断念按钮一样的橙色圆，60 秒里慢慢变小，像念头慢慢过去 */
 @Composable
 private fun GuardingContent(left: Int, config: DuanNianConfig) {
     KeepScreenOn()
+    val size by animateFloatAsState(
+        0.5f + 0.5f * left / GuardTimer.SECONDS,
+        tween(1000, easing = LinearEasing),
+        label = "guard"
+    )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(config.guardTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(24.dp))
-        Box(Modifier.size(212.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { left / GuardTimer.SECONDS.toFloat() },
-                modifier = Modifier.fillMaxSize(),
-                strokeWidth = 10.dp,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
+        Box(Modifier.size(232.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = size
+                        scaleY = size
+                    }
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(LocalButtonColors.current))
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "$left",
-                    style = MaterialTheme.typography.displayLarge,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text("秒", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$left", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Medium, color = Color.White)
+                Text("秒", style = MaterialTheme.typography.bodyMedium, color = Color.White)
             }
         }
         Spacer(Modifier.height(20.dp))
         Text(
             config.guardHint,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }
 }
 
+/** 写到一半的字会一直留着：点外面不关，返回或关掉后下次接着写 */
 @Composable
-private fun SceneGrid(picked: String?, onPick: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DuanNianConfigStore.current.scenes.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (name, _) ->
-                    val on = name == picked
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (on) MaterialTheme.colorScheme.primary
-                                else softPrimary()
-                            )
-                            .selectable(selected = on, role = Role.Button) { onPick(name) }
-                            .heightIn(min = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            name,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (on) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-        }
+private fun ThoughtDialog(draft: String, onDraft: (String) -> Unit, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(draft) }
+    LaunchedEffect(text) {
+        delay(400)
+        onDraft(text)
     }
-}
-
-/** 换个环境：先选自己在哪，再照着做；做到了记一次断念并带上场景 */
-@Composable
-private fun ScenesDialog(confirmText: String = "做到了", onDone: (String) -> Unit, onDismiss: () -> Unit) {
-    var picked by remember { mutableStateOf<String?>(null) }
-    val tips = DuanNianConfigStore.current.scenes.firstOrNull { it.first == picked }?.second
+    val close = {
+        onDraft(text)
+        onDismiss()
+    }
     AlertDialog(
         modifier = Modifier.noDialogDim(),
-        onDismissRequest = onDismiss,
-        title = { Text(if (picked == null) "你现在在哪种场景？" else "先做一件") },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SceneGrid(picked) { picked = it }
-                tips?.forEachIndexed { i, tip ->
-                    Text("${i + 1}. $tip", style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        },
-        confirmButton = {
-            picked?.let { name -> TextButton(onClick = { onDone(name) }) { Text(confirmText) } }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("关闭") } }
-    )
-}
-
-@Composable
-private fun ThoughtDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        modifier = Modifier.noDialogDim(),
-        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        onDismissRequest = close,
         title = { Text("把念头写下来") },
         text = {
             OutlinedTextField(
@@ -625,10 +603,9 @@ private fun ThoughtDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text("记下并放下") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = close) { Text("先关掉") } }
     )
 }
-
 /** 4-7-8 呼吸：吸气 4 秒圆环放大、屏息 7 秒保持、呼气 8 秒缩回，共 3 轮，随时可结束 */
 @Composable
 private fun Breath478Dialog(onClose: () -> Unit) {
