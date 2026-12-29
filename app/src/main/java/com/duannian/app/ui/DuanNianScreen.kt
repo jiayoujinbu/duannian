@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -164,6 +165,8 @@ private fun HomePages(
         }
         HorizontalPager(
             state = pager,
+            // 滑一点就切换；默认要滑过半个屏幕
+            flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = 0.08f),
             // 和上面的标签留一点空，滑上来的内容不会贴住它
             modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
             userScrollEnabled = !LockGuard.active,
