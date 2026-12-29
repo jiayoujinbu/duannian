@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>断念：念头起来时，点一下</title>
+<meta name="description" content="断念是一个免费的安卓小软件。念头起来时，点一下，断掉它。不用注册，记录只在你手机里。">
+<meta name="theme-color" content="#FFF8F2">
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#FFF8F2;--card:#F8E7DA;--ink:#27180F;--soft:#54402F;--main:#C24E00;--fire:linear-gradient(#F58A1F,#C24E00)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-weight:600;line-height:1.4;text-wrap:balance}
+h2{font-size:clamp(22px,4vw,28px)}
+a{color:var(--main)}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.soft{color:var(--soft)}
+section{padding:36px 0}
+
+header{display:flex;align-items:center;gap:10px;padding-top:16px;font-weight:600;font-size:18px}
+header img{width:38px;height:38px}
+header nav{margin-left:auto;display:flex;gap:18px;font-size:14px;font-weight:400}
+header nav a{color:var(--soft);text-decoration:none;padding:8px 0}
+
+.hero{text-align:center;padding:36px 0 44px}
+h1{font-size:clamp(30px,7vw,44px)}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;width:208px;height:208px;margin:28px auto 20px;border-radius:50%;background:var(--fire);color:#fff;font-size:38px;font-weight:600;line-height:1.3;user-select:none;touch-action:manipulation;transition:transform .12s}
+.big:active{transform:scale(.94)}
+.big small{font-size:15px;font-weight:400}
+.say{min-height:92px;max-width:440px;margin:0 auto}
+.say b{display:block;font-size:20px;font-weight:600}
+.dl{display:inline-block;background:var(--main);color:#fff;text-decoration:none;border-radius:28px;padding:13px 34px;font-size:17px;font-weight:600}
+.dl:hover{background:#A84300}
+.tip{font-size:14px;margin-top:12px}
+
+.calm{background:var(--card);border-radius:24px;padding:36px;display:flex;align-items:center;gap:32px;margin-bottom:16px}
+.calm>div:first-child{flex:1}
+.calm p{margin-top:10px;min-height:56px}
+.seg{display:inline-flex;margin-top:16px;padding:4px;border-radius:26px;background:var(--bg)}
+.seg button{background:none;border-radius:22px;padding:9px 20px}
+.seg [aria-pressed=true]{background:var(--main);color:#fff}
+.orb{position:relative;flex:none;width:210px;height:210px;padding:0;background:none;border-radius:50%;color:#fff}
+.orb i{position:absolute;inset:0;border-radius:50%;background:var(--fire)}
+.orb span{position:relative;display:block;font-size:30px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
+.orb small{position:relative;font-size:14px;display:block}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-top:0}
+.two div{background:var(--card);border-radius:20px;padding:26px}
+.two h3{font-size:19px;margin-bottom:6px}
+
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:24px}
+figure{margin:0;text-align:center}
+figure img{display:block;width:100%;max-width:260px;height:auto;margin:0 auto 14px;border:6px solid #2B211B;border-radius:30px}
+figcaption b{display:block;font-weight:600}
+
+ol{margin:18px 0 0;padding-left:1.4em}
+li{margin-bottom:8px}
+.how{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+details{border-bottom:1px solid #E3CDBD;padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+details p{margin-top:8px}
+footer{padding:36px 0 44px;font-size:14px;text-align:center}
+footer a{margin:0 8px}
+
+@media (max-width:720px){
+  section{padding:28px 0}
+  .calm{flex-direction:column;text-align:center;padding:28px 20px;gap:24px}
+  .two,.how{grid-template-columns:1fr}
+  .how{gap:36px}
+  .shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;margin:20px -20px 0;padding:0 20px 8px}
+  figure{flex:0 0 68%;scroll-snap-align:center}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.big{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="icon.png" alt="" width="38" height="38">断念<nav><a href="#install">怎么安装</a><a href="#faq">常见问题</a></nav></header>
+
+<main>
+<section class="hero">
+  <h1>念头起来时，点一下</h1>
+  <p class="soft" style="margin-top:8px">在这里就可以试试</p>
+  <button class="big" id="tap" type="button">断念<small id="count">0 次</small></button>
+  <div class="say" id="say" aria-live="polite"><span class="soft">每点一次，出一句口诀。</span></div>
+  <a class="dl" href="https://gitee.com/jiayoujinbu/duannian/releases/download/v1.0.5/duannian-1.0.5.apk">下载安卓版</a>
+  <p class="tip soft">1.0.5 版 · 1.3 MB · 安卓 8 以上 · 免费<br>下载不了？<a href="https://github.com/jiayoujinbu/duannian/releases/download/v1.0.5/duannian-1.0.5.apk">用 GitHub 下载</a></p>
+</section>
+
+<section class="calm">
+  <div>
+    <h2>念头从空中来，<br>也会散回空中去。</h2>
+    <p class="soft" id="calmText"></p>
+    <div class="seg"><button type="button" data-mode="0">守 60 秒</button><button type="button" data-mode="1">跟着呼吸</button></div>
+  </div>
+  <button class="orb" id="orb" type="button" aria-label="重新开始"><i></i><span></span><small></small></button>
+</section>
+
+<section class="two">
+  <div><h3>点一下就好</h3><p class="soft">点一次，记一次。不跳转，不打扰，连点也行。</p></div>
+  <div><h3>只在你手机里</h3><p class="soft">不用注册，没有广告，记录不上传。</p></div>
+</section>
+
+<section>
+  <h2>打开是这样的</h2>
+  <div class="shots">
+    <figure><img src="home.png" width="640" height="1234" alt="断念页：上面一句口诀，中间是断念大按钮"><figcaption><b>断念</b><span class="soft">一个大按钮，点一下就记。</span></figcaption></figure>
+    <figure><img src="scene.png" width="640" height="1234" loading="lazy" alt="换个环境页：选深夜，下面有三条做法"><figcaption><b>换个环境</b><span class="soft">选一下在哪里，马上有三条做法。</span></figcaption></figure>
+    <figure><img src="review.png" width="640" height="1234" loading="lazy" alt="回顾页：口诀和近 30 天的记录"><figcaption><b>回顾</b><span class="soft">平静的时候，再看什么时候容易起念。</span></figcaption></figure>
+  </div>
+  <p class="tip soft" style="text-align:center">图里的次数是示例。</p>
+</section>
+
+<section class="how">
+  <div id="install">
+    <h2>怎么安装</h2>
+    <ol>
+      <li>用手机浏览器打开这个网页，点「下载安卓版」。</li>
+      <li>下载好后，点开安装包。</li>
+      <li>手机问是否允许浏览器安装软件时，选允许。</li>
+      <li>点安装，打开「断念」就能用。</li>
+    </ol>
+  </div>
+  <div id="faq">
+    <h2>常见问题</h2>
+    <details><summary>在微信里点了下载，没有反应？</summary><p class="soft">微信里不能直接下载安装包。点右上角「…」，选「在浏览器打开」，再点下载。</p></details>
+    <details><summary>更新后，以前的记录还在吗？</summary><p class="soft">还在。直接安装新版就行，不要先卸载旧版，卸载会删掉记录。</p></details>
+    <details><summary>换手机怎么办？</summary><p class="soft">在旧手机的「设置」里点「保存备份」，发到新手机，再在新手机上点「恢复或带入记录」。</p></details>
+    <details><summary>为什么需要联网？</summary><p class="soft">只用来检查有没有新版本，可以在设置里关掉。记录不会上传。</p></details>
+    <details><summary>苹果手机能用吗？</summary><p class="soft">现在只有安卓版。</p></details>
+  </div>
+</section>
+</main>
+
+<footer class="soft">断念是开源软件，代码可以自由使用和修改。<br><a href="https://gitee.com/jiayoujinbu/duannian">Gitee</a><a href="https://github.com/jiayoujinbu/duannian">GitHub</a></footer>
+</div>
+
+<script>
+const SAYINGS = [
+    ["念起即断", "念头刚冒头，立刻斩断，不给它继续生长的机会。"],
+    ["念起不随", "看见了它，但不跟着它往下想，不喂养它。"],
+    ["念起即觉", "第一时间觉察到自己起了念头，觉察就是松开的开始。"],
+    ["觉之即无", "只是清楚地看着它，念头自己就会消散。"],
+    ["不怕念起", "只怕觉迟。念头起来是正常的，晚一步察觉才要命。"],
+    ["觉已不随", "已经看见了，就不再跟着它走，让它自己过去。"],
+    ["不迎不拒", "不去迎接它，也不使劲推开它，只是站在旁边看。"],
+    ["回到当下", "断掉之后，立刻把注意力放回手上正在做的事。"],
+    ["不在念中找自己", "你以为的「我想要」，其实只是一段念头借你的口吻在说话。"],
+    ["念头本无根", "去看来处，找不到来处；它只是因缘凑起的一阵风，没有真正的根。"],
+    ["觉察只是感受", "觉察不是想出来的道理，是此刻那一点清醒，你只能去感受它。"],
+    ["看见，不解释", "一解释就进了故事。只看见「有个念头」，别替它编前因后果。"],
+    ["念头不是我", "念头是天气，你是天空。天气会变，天空不动。"],
+    ["不与它诡辩", "越跟它讲道理，它越有话讲。不接话，它自己就散了。"],
+    ["轻轻标记", "标记这是什么念头，给念头贴标签。"],
+    ["念头飘远时", "把注意力放回呼吸、脚底和手上的触感。"],
+    ["三个呼吸", "任何冲动先等三个呼吸，多数念头撑不过这一小段。"],
+    ["有起必有灭", "它来了，就一定会走。你只需要不做它的燃料。"],
+    ["心静境自静", "外面没那么多诱惑，是心先动了，才处处都是钩子。"],
+    ["身静心定", "身不动，心不随，百煞不侵。"],
+    ["无欲一身轻", "欲望少一分，身体就轻一分；被淫念缠住的时候，那其实才是大苦。"],
+    ["为善最乐", "人为善，福虽未至，祸已远离。心里装着别人，欲念就挤不进来。"],
+    ["手不点，眼不看", "念头先少一半。"],
+    ["独处先安排", "一个人待着时先把事排好，别让空白替你做决定。"],
+    ["情绪不是借口", "难受时想放纵，是拿更大的苦换一时的麻。先照顾好情绪本身。"],
+    ["不是忍，是松", "忍是较劲，越忍越紧。你是在松手，松一次轻一次。"],
+    ["慢一点就赢", "冲动来时先慢下来，慢到能看见它，它就抓不住你。"],
+    ["只管这一分钟", "不去想「以后都不」，只想「这一分钟不做」。"],
+    ["清醒即自在", "不被欲望牵着走的那种清爽，比任何快感都长久。"],
+    ["觉察就是练习", "每断一次都是胜利，是在给大脑重新接一次线。"],
+    ["只观察，不评判", "跟着念头走，是在喂养它。平静地看见就够了。"],
+    ["信它，它才有力", "你不相信它，它就只是一串声音。"],
+    ["留白才好觉察", "心里塞满杂念，觉察就没有位置。留白，是修心的第一步。"],
+    ["收住视线", "视线一收，念头就少一半；看到诱惑，不聚焦、不停留、不回看。"],
+    ["念从空来", "念头从空中来，也会散回空中去。"]
+  ];
+const $ = id => document.getElementById(id);
+
+// 大按钮：每点一次出一句口诀，一轮里不重复；次数不保存
+let count = 0, deck = [];
+$('tap').onclick = () => {
+  if (!deck.length) deck = SAYINGS.map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const [title, desc] = deck.pop();
+  $('count').textContent = ++count + ' 次';
+  const b = document.createElement('b'), p = document.createElement('span');
+  b.textContent = title; p.textContent = desc; p.className = 'soft';
+  $('say').replaceChildren(b, p);
+};
+
+// 守 60 秒、跟着呼吸（吸 4 秒，屏 7 秒，呼 8 秒）
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const orb = $('orb'), [disc, word, small] = orb.children;
+const modes = [...document.querySelectorAll('[data-mode]')];
+const texts = ['什么都不用做，看着它来，看着它走。', '吸气 4 秒，屏息 7 秒，呼气 8 秒。跟着圆走就行。'];
+let mode = 0, start = 0, seen = false;
+function pick(m) {
+  mode = m; start = performance.now();
+  modes.forEach((b, i) => b.setAttribute('aria-pressed', i === m));
+  $('calmText').textContent = texts[m];
+  draw();
+}
+function draw() {
+  const s = (performance.now() - start) / 1000;
+  let size, big, sub;
+  if (mode === 0) {
+    const left = Math.max(0, 60 - s);
+    size = .62 + .38 * left / 60;
+    big = left ? Math.ceil(left) : '守住了';
+    sub = left ? '秒' : '点一下再来';
+  } else {
+    const t = s % 19;
+    if (t < 4) { size = .62 + .38 * t / 4; big = '吸气'; sub = Math.ceil(4 - t) + ' 秒'; }
+    else if (t < 11) { size = 1; big = '屏息'; sub = Math.ceil(11 - t) + ' 秒'; }
+    else { size = 1 - .38 * (t - 11) / 8; big = '呼气'; sub = Math.ceil(19 - t) + ' 秒'; }
+  }
+  disc.style.transform = `scale(${still ? 1 : size.toFixed(4)})`;
+  word.textContent = big; small.textContent = sub;
+}
+modes.forEach((b, i) => b.onclick = () => pick(i));
+orb.onclick = () => pick(mode);
+pick(0);
+// 看到这一块才开始计时
+new IntersectionObserver(([e]) => { if (e.isIntersecting && !seen) { seen = true; pick(mode); } }, { threshold: .5 }).observe(orb);
+(function loop() { if (seen) draw(); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
