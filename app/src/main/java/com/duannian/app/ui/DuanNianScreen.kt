@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -146,7 +148,14 @@ private fun HomePages(
                 PageTab("回顾", review, Modifier.weight(1f)) { goTo(1) }
             }
             IconButton(onClick = { LockGuard.leaveThen(onOpenSettings) }) {
-                Icon(Icons.Outlined.Settings, "设置", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                // 有新版本时只在这里点一个小点，不弹窗打断断念
+                BadgedBox(badge = { if (state.update != null) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+                    Icon(
+                        Icons.Outlined.Settings,
+                        if (state.update != null) "设置，有新版本" else "设置",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
         HorizontalPager(

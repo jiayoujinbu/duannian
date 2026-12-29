@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.duannian.app.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -18,7 +20,12 @@ data class AppState(
     val records: Records = Records(),
     val vibrate: Boolean = false,
     val theme: String = "orange",
-    val darkMode: DarkMode = DarkMode.System
+    val darkMode: DarkMode = DarkMode.System,
+    /** 每天自动检查一次更新 */
+    val autoUpdate: Boolean = true,
+    val lastCheck: Long = 0L,
+    /** 查到的新版本；已经装好的不算 */
+    val update: UpdateInfo? = null
 ) {
     fun todayCount(): Int = Days.today().let { today -> records.times.count { Days.index(it) == today } }
 }
@@ -30,7 +37,11 @@ class Repository(private val context: Context) {
             records = read(p),
             vibrate = p[VIBRATE] ?: false,
             theme = p[THEME] ?: "orange",
-            darkMode = DarkMode.entries.firstOrNull { it.name == p[DARK] } ?: DarkMode.System
+            darkMode = DarkMode.entries.firstOrNull { it.name == p[DARK] } ?: DarkMode.System,
+            autoUpdate = p[AUTO_UPDATE] ?: true,
+            lastCheck = p[LAST_CHECK] ?: 0L,
+            update = p[UPDATE]?.let { runCatching { UpdateInfo.fromJson(it) }.getOrNull() }
+                ?.takeIf { Updates.isNewer(it.version, BuildConfig.VERSION_NAME) }
         )
     }
 
@@ -48,6 +59,14 @@ class Repository(private val context: Context) {
     suspend fun setVibrate(on: Boolean) { context.dataStore.edit { it[VIBRATE] = on } }
     suspend fun setTheme(name: String) { context.dataStore.edit { it[THEME] = name } }
     suspend fun setDarkMode(mode: DarkMode) { context.dataStore.edit { it[DARK] = mode.name } }
+
+    suspend fun setAutoUpdate(on: Boolean) { context.dataStore.edit { it[AUTO_UPDATE] = on } }
+    suspend fun setChecked(time: Long, update: UpdateInfo?) {
+        context.dataStore.edit {
+            it[LAST_CHECK] = time
+            if (update == null) it.remove(UPDATE) else it[UPDATE] = update.toJson()
+        }
+    }
 
     private suspend fun change(block: (Records) -> Records) {
         context.dataStore.edit { p ->
@@ -67,5 +86,8 @@ class Repository(private val context: Context) {
         val VIBRATE = booleanPreferencesKey("vibrate")
         val THEME = stringPreferencesKey("theme")
         val DARK = stringPreferencesKey("dark")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_update")
+        val LAST_CHECK = longPreferencesKey("last_check")
+        val UPDATE = stringPreferencesKey("update")
     }
 }

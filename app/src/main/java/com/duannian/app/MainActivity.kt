@@ -20,15 +20,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.duannian.app.data.DarkMode
+import com.duannian.app.data.DuanNianConfigStore
 import com.duannian.app.data.Repository
+import com.duannian.app.data.SaveScope
+import com.duannian.app.data.Updates
 import com.duannian.app.ui.DuanNianScreen
 import com.duannian.app.ui.SettingsScreen
 import com.duannian.app.ui.theme.DuanNianTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repository = Repository(applicationContext)
+        if (savedInstanceState == null) {
+            DuanNianConfigStore.init(applicationContext)
+            SaveScope.launch { Updates.checkDaily(applicationContext, repository) }
+        }
         setContent {
             val flow = remember { repository.state }
             val loaded by flow.collectAsState(initial = null)

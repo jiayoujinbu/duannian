@@ -1,6 +1,8 @@
 package com.duannian.app.data
 
 import android.content.Context
+import com.duannian.app.BuildConfig
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -77,10 +79,28 @@ data class DuanNianConfig(
 }
 
 object DuanNianConfigStore {
+    @Volatile
     lateinit var current: DuanNianConfig
         private set
 
+    /** 打开软件时读一次，用到一半不会突然换字；网上来的文字读不了就用安装包里的 */
     fun init(context: Context) {
-        current = DuanNianConfig.parse(context.assets.open("duannian.json").bufferedReader().use { it.readText() })
+        val online = file(context)
+        current = runCatching { DuanNianConfig.parse(online.readText()) }.getOrNull()
+            ?: DuanNianConfig.parse(bundled(context))
     }
+
+    /** 存下网上的新文字，下次打开时用；格式不对会抛异常，不会存 */
+    fun save(context: Context, text: String) {
+        DuanNianConfig.parse(text)
+        val target = file(context)
+        val temp = File(target.path + ".tmp")
+        temp.writeText(text)
+        if (!temp.renameTo(target)) temp.delete()
+    }
+
+    private fun bundled(context: Context) = context.assets.open("duannian.json").bufferedReader().use { it.readText() }
+
+    /** 文件名带版本号：装了新版后先用新版自带的文字，不会被以前下载的盖住 */
+    private fun file(context: Context) = File(context.filesDir, "duannian-${BuildConfig.VERSION_CODE}.json")
 }

@@ -198,6 +198,7 @@ fun SettingsScreen(state: AppState, repository: Repository, onBack: () -> Unit, 
                 HorizontalDivider()
                 ActionRow("从备份恢复", "把备份里的记录加进来，不会重复") { open.launch(arrayOf("*/*")) }
             }
+            UpdateCard(state, repository)
             Note("记录只保存在这台手机里。卸载软件会一起删除，请先保存备份。")
             Note("断念 ${BuildConfig.VERSION_NAME}")
         }
@@ -313,7 +314,7 @@ private fun ImportDialog(
 }
 
 @Composable
-private fun ActionRow(title: String, note: String, onClick: () -> Unit) {
+internal fun ActionRow(title: String, note: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -327,6 +328,6 @@ private fun ActionRow(title: String, note: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
