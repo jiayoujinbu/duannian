@@ -169,7 +169,8 @@ private fun HomePages(
             flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = 0.08f),
             // 和上面的标签留一点空，滑上来的内容不会贴住它
             modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
-            userScrollEnabled = !LockGuard.active,
+            // 守念和「放下手机」时不能左右滑走，免得误碰
+            userScrollEnabled = !LockGuard.active && GuardTimer.left <= 0,
             verticalAlignment = Alignment.Top
         ) { page ->
             if (page == 1) ReviewPage(state, repository, onOpenSayings, Modifier.fillMaxSize())
@@ -257,6 +258,8 @@ private fun MomentPage(state: AppState, repository: Repository, modifier: Modifi
         }
     }
     BackHandler(enabled = strong && !guarding) { strong = false }
+    // 守念时返回等于「提前结束」，回到断念页，不会退出软件
+    BackHandler(enabled = guarding) { GuardTimer.stop() }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         if (lockMinutes > 0) {
