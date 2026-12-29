@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.duannian.app.BuildConfig
 import com.duannian.app.data.AppState
 import com.duannian.app.data.Days
 import com.duannian.app.data.DuanNianConfig
@@ -712,7 +713,8 @@ private fun LockDurationDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
         title = { Text("放下手机多久？") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(10, 15, 30, 60).forEach { m ->
+                // 1 分钟只在测试版里有，方便试完整的倒计时
+                (if (BuildConfig.DEBUG) listOf(1, 10, 15, 30, 60) else listOf(10, 15, 30, 60)).forEach { m ->
                     Button(
                         onClick = { onPick(m) },
                         modifier = Modifier.fillMaxWidth()
