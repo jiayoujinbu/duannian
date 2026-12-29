@@ -1,0 +1,15 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+/build
+/app/build
+
+# 签名密钥与密码（只留在本机）
+/keystore/
+*.jks
+*.keystore
+signing.properties
+
+*.apk
+*.aab

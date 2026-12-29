@@ -1,0 +1,71 @@
+package com.duannian.app.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore("duannian")
+
+enum class DarkMode(val label: String) { System("跟随手机"), Light("浅色"), Dark("深色") }
+
+data class AppState(
+    val records: Records = Records(),
+    val vibrate: Boolean = false,
+    val theme: String = "orange",
+    val darkMode: DarkMode = DarkMode.System
+) {
+    fun todayCount(): Int = Days.today().let { today -> records.times.count { Days.index(it) == today } }
+}
+
+class Repository(private val context: Context) {
+
+    val state: Flow<AppState> = context.dataStore.data.map { p ->
+        AppState(
+            records = read(p),
+            vibrate = p[VIBRATE] ?: false,
+            theme = p[THEME] ?: "orange",
+            darkMode = DarkMode.entries.firstOrNull { it.name == p[DARK] } ?: DarkMode.System
+        )
+    }
+
+    suspend fun snapshot(): AppState = state.first()
+
+    suspend fun add(ts: Long = TapClock.next(), scene: String? = null) = change { it.add(ts, scene) }
+    suspend fun setScene(ts: Long, scene: String) = change { it.setScene(ts, scene) }
+    suspend fun remove(ts: Long) = remove(listOf(ts))
+    suspend fun remove(times: Collection<Long>) = change { it.remove(times) }
+    suspend fun addThought(text: String) = TapClock.next().let { ts -> change { it.addThought(Thought(ts, ts, text)) } }
+    suspend fun removeThought(id: Long) = change { it.removeThought(id) }
+    suspend fun toggleFavorite(text: String) = change { it.toggleFavorite(text) }
+    suspend fun merge(other: Records) = change { it.merge(other) }
+
+    suspend fun setVibrate(on: Boolean) { context.dataStore.edit { it[VIBRATE] = on } }
+    suspend fun setTheme(name: String) { context.dataStore.edit { it[THEME] = name } }
+    suspend fun setDarkMode(mode: DarkMode) { context.dataStore.edit { it[DARK] = mode.name } }
+
+    private suspend fun change(block: (Records) -> Records) {
+        context.dataStore.edit { p ->
+            val raw = p[RECORDS]
+            // 万一读不出来，先把原文另存一份再继续，不直接覆盖掉
+            if (raw != null && runCatching { Records.parse(raw) }.isFailure) p[BROKEN] = raw
+            p[RECORDS] = block(read(p)).toJson()
+        }
+    }
+
+    private fun read(p: Preferences): Records =
+        p[RECORDS]?.let { runCatching { Records.parse(it) }.getOrNull() } ?: Records()
+
+    private companion object {
+        val RECORDS = stringPreferencesKey("records")
+        val BROKEN = stringPreferencesKey("records_broken")
+        val VIBRATE = booleanPreferencesKey("vibrate")
+        val THEME = stringPreferencesKey("theme")
+        val DARK = stringPreferencesKey("dark")
+    }
+}

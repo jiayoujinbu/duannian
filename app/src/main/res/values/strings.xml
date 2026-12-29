@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">断念</string>
+    <string name="widget_desc">点圆圈记一次断念，不用打开软件</string>
+</resources>
